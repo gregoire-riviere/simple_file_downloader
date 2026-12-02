@@ -533,10 +533,13 @@ defmodule SimpleFileDownloader.Admin do
     selection_html = render_selection_form(assigns)
     tokens_html = render_tokens(assigns.tokens, assigns.csrf_token, assigns.current_rel)
 
+    # Support both template versions while the server and templates are updated.
     render_partial("partials/admin_content.html", %{
       "root" => root,
       "breadcrumbs" => breadcrumbs_html,
       "explorer" => explorer_html,
+      "directories" => explorer_html,
+      "files" => "",
       "selection" => selection_html,
       "tokens" => tokens_html
     })
