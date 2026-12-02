@@ -70,9 +70,9 @@ export SFD_SECRET_KEY_BASE="...64+ bytes secret..."
 
 Le dossier racine pour l'interface est configure via `admin.root_dir` dans `local_conf.json`.
 Exemple: `root_dir: "/home/gregoire/downloads"`.
-La liste se charge en arrière-plan ; sans JavaScript, le lien « Afficher le contenu du dossier »
-permet de la charger. Après modification des fichiers web, reconstruire les assets et déployer
-les modèles du dossier `web/partials` dans le dossier de modèles configuré.
+La liste se charge en arrière-plan. Le lien « Afficher le contenu du dossier » permet de la charger
+directement si le chargement automatique échoue. Après modification des fichiers web, reconstruire
+les assets et déployer les modèles du dossier `web/partials` dans le dossier de modèles configuré.
 
 ## Configuration
 
