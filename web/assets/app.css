@@ -212,13 +212,19 @@ a:hover { text-decoration: underline; }
 
 .form {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   margin-top: 12px;
 }
 
 .field {
   display: grid;
+  min-width: 0;
   gap: 6px;
+}
+
+.field .mono {
+  overflow-wrap: anywhere;
 }
 
 .field span {

@@ -301,8 +301,7 @@ defmodule SimpleFileDownloader.Admin do
             {:ok, %File.Stat{type: :directory}} ->
               %{type: :directory, name: name, rel_path: join_rel(rel_path, name)}
 
-            {:ok, %File.Stat{type: :regular}} ->
-              size = file_size(full_path)
+            {:ok, %File.Stat{type: :regular, size: size}} ->
               %{type: :regular, name: name, size: size, rel_path: join_rel(rel_path, name)}
 
             {:ok, %File.Stat{type: :symlink}} ->
@@ -359,6 +358,14 @@ defmodule SimpleFileDownloader.Admin do
   def render_partial(name, assigns) do
     render_template(name, assigns)
     |> compact_html()
+  end
+
+  def load_partial(name) do
+    File.read!(template_path(name)) |> HTMLHandler.Templater.replace(template_dir())
+  end
+
+  def render_loaded_partial(template, assigns) do
+    HTMLHandler.Compiler.replace(template, assigns) |> compact_html()
   end
 
   def html_escape(nil), do: ""
@@ -522,18 +529,23 @@ defmodule SimpleFileDownloader.Admin do
   def admin_content(assigns) do
     root = html_escape(assigns.root_dir)
     breadcrumbs_html = breadcrumbs(assigns.current_rel)
-    directories_html = render_directory_list(assigns.entries)
-    files_html = render_file_list(assigns.entries, assigns.current_rel, assigns.selected_rel)
+    explorer_html = Map.fetch!(assigns, :explorer_html)
     selection_html = render_selection_form(assigns)
     tokens_html = render_tokens(assigns.tokens, assigns.csrf_token, assigns.current_rel)
 
     render_partial("partials/admin_content.html", %{
       "root" => root,
       "breadcrumbs" => breadcrumbs_html,
-      "directories" => directories_html,
-      "files" => files_html,
+      "explorer" => explorer_html,
       "selection" => selection_html,
       "tokens" => tokens_html
+    })
+  end
+
+  def render_explorer(entries, current_rel, selected_rel) do
+    render_partial("partials/explorer.html", %{
+      "directories" => render_directory_list(entries),
+      "files" => render_file_list(entries, current_rel, selected_rel)
     })
   end
 
@@ -543,10 +555,11 @@ defmodule SimpleFileDownloader.Admin do
     if dirs == [] do
       render_partial("partials/empty.html", %{"message" => "Aucun dossier."})
     else
+      template = load_partial("partials/directory_item.html")
       items =
         dirs
         |> Enum.map(fn entry ->
-          render_partial("partials/directory_item.html", %{
+          render_loaded_partial(template, %{
             "url" => html_escape(admin_url(entry.rel_path, nil)),
             "name" => html_escape(entry.name)
           })
@@ -563,6 +576,7 @@ defmodule SimpleFileDownloader.Admin do
     if files == [] do
       render_partial("partials/empty.html", %{"message" => "Aucun fichier."})
     else
+      template = load_partial("partials/file_item.html")
       items =
         files
         |> Enum.map(fn entry ->
@@ -577,7 +591,7 @@ defmodule SimpleFileDownloader.Admin do
               "file-item"
             end
 
-          render_partial("partials/file_item.html", %{
+          render_loaded_partial(template, %{
             "url" => url,
             "name" => name,
             "size" => size,

@@ -26,7 +26,8 @@ simple_file_downloader-*.tar
 /tmp/
 
 data/
-test/
+test/*
+!test/admin_directory_test.exs
 config/config.exs
 
 web_build/

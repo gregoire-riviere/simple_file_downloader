@@ -103,11 +103,7 @@ defmodule SimpleFileDownloader.Router do
       current_rel = Map.get(conn.params, "path", "")
       selected_rel = Map.get(conn.params, "file", "")
 
-      {entries, current_rel} =
-        case SimpleFileDownloader.Admin.list_directory(current_rel) do
-          {:ok, %{entries: entries, rel_path: rel_path}} -> {entries, rel_path}
-          _ -> {[], ""}
-        end
+      current_rel = SimpleFileDownloader.Admin.normalize_relative_path(current_rel)
 
       selected_rel =
         case SimpleFileDownloader.Admin.resolve_path(selected_rel) do
@@ -117,12 +113,34 @@ defmodule SimpleFileDownloader.Router do
 
       csrf_token = Plug.CSRFProtection.get_csrf_token()
 
+      explorer_html =
+        if Map.get(conn.params, "sync") == "1" do
+          case SimpleFileDownloader.Admin.list_directory(current_rel) do
+            {:ok, %{entries: entries, rel_path: rel_path}} ->
+              SimpleFileDownloader.Admin.render_explorer(entries, rel_path, selected_rel)
+
+            {:error, _reason} ->
+              SimpleFileDownloader.Admin.render_partial("partials/empty.html", %{
+                "message" => "Impossible de charger ce dossier."
+              })
+          end
+        else
+          query = URI.encode_query(%{"path" => current_rel, "file" => selected_rel})
+          sync_url = SimpleFileDownloader.Admin.admin_url(current_rel, selected_rel)
+          separator = if String.contains?(sync_url, "?"), do: "&", else: "?"
+
+          SimpleFileDownloader.Admin.render_partial("partials/explorer_loading.html", %{
+            "url" => SimpleFileDownloader.Admin.html_escape("/admin/list?" <> query),
+            "sync_url" => SimpleFileDownloader.Admin.html_escape(sync_url <> separator <> "sync=1")
+          })
+        end
+
       content =
         SimpleFileDownloader.Admin.admin_content(%{
           root_dir: SimpleFileDownloader.Admin.normalized_root_dir(),
           current_rel: SimpleFileDownloader.Admin.normalize_relative_path(current_rel),
           selected_rel: selected_rel,
-          entries: entries,
+          explorer_html: explorer_html,
           tokens: SimpleFileDownloader.Admin.active_tokens(),
           csrf_token: csrf_token,
           ttl_default: SimpleFileDownloader.default_ttl_seconds()
@@ -137,6 +155,26 @@ defmodule SimpleFileDownloader.Router do
         })
 
       send_html(conn, 200, html)
+    end
+  end
+
+  get "/admin/list" do
+    conn = require_admin(conn)
+
+    if conn.halted do
+      conn
+    else
+      current_rel = Map.get(conn.params, "path", "")
+      selected_rel = Map.get(conn.params, "file", "")
+
+      case SimpleFileDownloader.Admin.list_directory(current_rel) do
+        {:ok, %{entries: entries, rel_path: rel_path}} ->
+          html = SimpleFileDownloader.Admin.render_explorer(entries, rel_path, selected_rel)
+          send_html(conn, 200, html)
+
+        {:error, _reason} ->
+          send_html(conn, 400, "Impossible de charger ce dossier.")
+      end
     end
   end
 
